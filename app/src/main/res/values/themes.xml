@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Tema dasar window; tampilan Compose diatur di ui/theme/Theme.kt -->
+    <style name="Theme.GaleriKampus" parent="android:Theme.Material.Light.NoActionBar" />
+</resources>
