@@ -12,8 +12,8 @@ android {
         applicationId = "id.ac.uai.galerikampus"
         minSdk = 24
         targetSdk = 35
-        versionCode = 9
-        versionName = "0.9-P09"
+        versionCode = 10
+        versionName = "1.0-P10"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -58,6 +58,9 @@ dependencies {
     implementation(libs.retrofit.converter.gson)
     implementation(libs.coil.compose) // memuat gambar dari URL
     implementation(libs.kotlinx.coroutines.android)
+
+    // P10: penyimpanan session (terenkripsi dengan Android Keystore)
+    implementation(libs.androidx.datastore.preferences)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
