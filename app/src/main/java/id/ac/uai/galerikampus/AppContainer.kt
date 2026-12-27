@@ -7,11 +7,18 @@ import id.ac.uai.galerikampus.data.auth.AuthRepository
 import id.ac.uai.galerikampus.data.auth.DefaultAuthRepository
 import id.ac.uai.galerikampus.data.auth.EncryptedSessionStore
 import id.ac.uai.galerikampus.data.auth.FakeAuthProvider
+import id.ac.uai.galerikampus.data.device.FusedLocationRepository
+import id.ac.uai.galerikampus.data.device.LocationRepository
+import id.ac.uai.galerikampus.data.device.MockLocationRepository
+import id.ac.uai.galerikampus.data.event.EventRepository
+import id.ac.uai.galerikampus.data.event.StaticEventRepository
 import id.ac.uai.galerikampus.data.favorite.DefaultFavoriteRepository
 import id.ac.uai.galerikampus.data.favorite.FavoriteRepository
 import id.ac.uai.galerikampus.data.local.AlbumLocalDataSource
 import id.ac.uai.galerikampus.data.remote.AlbumRemoteDataSource
 import id.ac.uai.galerikampus.util.NetworkChecker
+import com.google.android.gms.common.ConnectionResult
+import com.google.android.gms.common.GoogleApiAvailability
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -48,5 +55,21 @@ class AppContainer(context: Context) {
             protectedApi = fakeAuthProvider,
             externalScope = applicationScope,
         )
+    }
+
+    // --- P11: Device Location ---
+    val eventRepository: EventRepository by lazy { StaticEventRepository() }
+
+    /**
+     * FusedLocationProviderClient bila Google Play services tersedia; bila tidak
+     * (emulator tanpa Google Play), pakai mock repository. Sumber data ditampilkan di layar.
+     */
+    val locationRepository: LocationRepository by lazy {
+        val playServicesStatus = GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(appContext)
+        if (playServicesStatus == ConnectionResult.SUCCESS) {
+            FusedLocationRepository(appContext)
+        } else {
+            MockLocationRepository(appContext)
+        }
     }
 }
