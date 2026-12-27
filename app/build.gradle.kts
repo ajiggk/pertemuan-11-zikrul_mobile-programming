@@ -12,8 +12,8 @@ android {
         applicationId = "id.ac.uai.galerikampus"
         minSdk = 24
         targetSdk = 35
-        versionCode = 8
-        versionName = "0.8-P08"
+        versionCode = 9
+        versionName = "0.9-P09"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -53,13 +53,14 @@ dependencies {
     implementation(libs.androidx.material.icons.extended)
     implementation(libs.androidx.navigation.compose)
 
-    // P8: REST API dengan Retrofit + coroutines
+    // REST API (fondasi P8) + coroutines
     implementation(libs.retrofit)
     implementation(libs.retrofit.converter.gson)
     implementation(libs.coil.compose) // memuat gambar dari URL
     implementation(libs.kotlinx.coroutines.android)
 
     testImplementation(libs.junit)
+    testImplementation(libs.kotlinx.coroutines.test)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(platform(libs.androidx.compose.bom))
