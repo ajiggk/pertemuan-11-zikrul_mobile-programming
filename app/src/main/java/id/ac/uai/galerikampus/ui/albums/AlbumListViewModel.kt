@@ -6,6 +6,8 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import id.ac.uai.galerikampus.data.AlbumRepository
+import id.ac.uai.galerikampus.data.auth.SessionExpiredException
+import id.ac.uai.galerikampus.data.favorite.FavoriteRepository
 import id.ac.uai.galerikampus.data.model.Album
 import id.ac.uai.galerikampus.util.toUserMessage
 import kotlinx.coroutines.FlowPreview
@@ -45,7 +47,10 @@ private sealed interface RefreshStatus {
 }
 
 @OptIn(FlowPreview::class)
-class AlbumListViewModel(private val repository: AlbumRepository) : ViewModel() {
+class AlbumListViewModel(
+    private val repository: AlbumRepository,
+    private val favoriteRepository: FavoriteRepository,
+) : ViewModel() {
 
     // Teks search mentah, langsung dipakai TextField (tidak di-debounce).
     private val _query = MutableStateFlow("")
@@ -54,6 +59,11 @@ class AlbumListViewModel(private val repository: AlbumRepository) : ViewModel() 
     private val selectedUserId = MutableStateFlow<Int?>(null)
     private val refreshStatus = MutableStateFlow<RefreshStatus>(RefreshStatus.Idle)
     private var refreshJob: Job? = null
+
+    // P10: favorit = protected action (butuh session valid).
+    val favoriteIds: StateFlow<Set<Int>> = favoriteRepository.favorites
+    private val _favoriteError = MutableStateFlow<String?>(null)
+    val favoriteError: StateFlow<String?> = _favoriteError.asStateFlow()
 
     /**
      * Pipeline search reaktif (tanpa tombol Submit):
@@ -131,6 +141,24 @@ class AlbumListViewModel(private val repository: AlbumRepository) : ViewModel() 
         }
     }
 
+    fun onToggleFavorite(albumId: Int) {
+        viewModelScope.launch {
+            try {
+                favoriteRepository.toggleFavorite(albumId)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: SessionExpiredException) {
+                // Session diakhiri oleh AuthRepository; auth gate otomatis kembali ke layar login.
+            } catch (e: Exception) {
+                _favoriteError.value = "Favorit gagal disimpan. ${e.toUserMessage()}"
+            }
+        }
+    }
+
+    fun onFavoriteErrorShown() {
+        _favoriteError.value = null
+    }
+
     fun onRefreshErrorShown() {
         if (refreshStatus.value is RefreshStatus.Failed) refreshStatus.value = RefreshStatus.Idle
     }
@@ -138,8 +166,11 @@ class AlbumListViewModel(private val repository: AlbumRepository) : ViewModel() 
     companion object {
         const val SEARCH_DEBOUNCE_MS = 400L
 
-        fun factory(repository: AlbumRepository): ViewModelProvider.Factory = viewModelFactory {
-            initializer { AlbumListViewModel(repository) }
+        fun factory(
+            repository: AlbumRepository,
+            favoriteRepository: FavoriteRepository,
+        ): ViewModelProvider.Factory = viewModelFactory {
+            initializer { AlbumListViewModel(repository, favoriteRepository) }
         }
     }
 }

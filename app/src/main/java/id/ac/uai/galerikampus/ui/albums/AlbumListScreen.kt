@@ -15,8 +15,11 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.outlined.AccountCircle
+import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.PhotoAlbum
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -48,10 +51,13 @@ import id.ac.uai.galerikampus.ui.common.LoadingView
 fun AlbumListRoute(
     viewModel: AlbumListViewModel,
     onAlbumClick: (Album) -> Unit,
+    onOpenAccount: () -> Unit,
 ) {
     // Lifecycle-aware: berhenti mengoleksi saat aplikasi di background.
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val query by viewModel.query.collectAsStateWithLifecycle()
+    val favoriteIds by viewModel.favoriteIds.collectAsStateWithLifecycle()
+    val favoriteError by viewModel.favoriteError.collectAsStateWithLifecycle()
 
     AlbumListScreen(
         uiState = uiState,
@@ -61,6 +67,23 @@ fun AlbumListRoute(
         onRefresh = viewModel::refresh,
         onRefreshErrorShown = viewModel::onRefreshErrorShown,
         onAlbumClick = onAlbumClick,
+        message = favoriteError,
+        onMessageShown = viewModel::onFavoriteErrorShown,
+        topBarActions = {
+            IconButton(onClick = onOpenAccount) {
+                Icon(Icons.Outlined.AccountCircle, contentDescription = "Akun & Sesi")
+            }
+        },
+        albumTrailing = { album ->
+            val isFavorite = album.id in favoriteIds
+            IconButton(onClick = { viewModel.onToggleFavorite(album.id) }) {
+                Icon(
+                    imageVector = if (isFavorite) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
+                    contentDescription = if (isFavorite) "Hapus dari favorit" else "Tambah ke favorit",
+                    tint = if (isFavorite) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        },
     )
 }
 
@@ -74,6 +97,8 @@ fun AlbumListScreen(
     onRefresh: () -> Unit,
     onRefreshErrorShown: () -> Unit,
     onAlbumClick: (Album) -> Unit,
+    message: String? = null,
+    onMessageShown: () -> Unit = {},
     topBarActions: @Composable RowScope.() -> Unit = {},
     albumTrailing: @Composable (Album) -> Unit = {},
 ) {
@@ -81,9 +106,14 @@ fun AlbumListScreen(
 
     // Error refresh saat data lama masih ada -> snackbar, data tetap tampil.
     LaunchedEffect(uiState.refreshError) {
-        val message = uiState.refreshError ?: return@LaunchedEffect
-        snackbarHostState.showSnackbar(message)
+        val refreshMessage = uiState.refreshError ?: return@LaunchedEffect
+        snackbarHostState.showSnackbar(refreshMessage)
         onRefreshErrorShown()
+    }
+    LaunchedEffect(message) {
+        val text = message ?: return@LaunchedEffect
+        snackbarHostState.showSnackbar(text)
+        onMessageShown()
     }
 
     Scaffold(
