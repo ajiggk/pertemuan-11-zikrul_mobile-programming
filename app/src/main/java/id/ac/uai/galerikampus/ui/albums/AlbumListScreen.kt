@@ -21,6 +21,7 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.PhotoAlbum
+import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -52,6 +53,7 @@ fun AlbumListRoute(
     viewModel: AlbumListViewModel,
     onAlbumClick: (Album) -> Unit,
     onOpenAccount: () -> Unit,
+    onOpenEvents: () -> Unit,
 ) {
     // Lifecycle-aware: berhenti mengoleksi saat aplikasi di background.
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -70,6 +72,9 @@ fun AlbumListRoute(
         message = favoriteError,
         onMessageShown = viewModel::onFavoriteErrorShown,
         topBarActions = {
+            IconButton(onClick = onOpenEvents) {
+                Icon(Icons.Outlined.Place, contentDescription = "Event Kampus & Lokasi Saya")
+            }
             IconButton(onClick = onOpenAccount) {
                 Icon(Icons.Outlined.AccountCircle, contentDescription = "Akun & Sesi")
             }

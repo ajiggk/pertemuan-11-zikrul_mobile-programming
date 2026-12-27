@@ -19,6 +19,9 @@ import id.ac.uai.galerikampus.ui.albums.AlbumListViewModel
 import id.ac.uai.galerikampus.ui.auth.AuthViewModel
 import id.ac.uai.galerikampus.ui.detail.AlbumDetailRoute
 import id.ac.uai.galerikampus.ui.detail.AlbumDetailViewModel
+import id.ac.uai.galerikampus.ui.event.EventListScreen
+import id.ac.uai.galerikampus.ui.location.LocationScreen
+import id.ac.uai.galerikampus.ui.location.LocationViewModel
 
 /** Graph protected: hanya dibuat oleh AppRoot saat AuthState.SignedIn. */
 @Composable
@@ -47,6 +50,7 @@ fun MainGraph(
                 viewModel = viewModel,
                 onAlbumClick = { album -> navController.navigate(Routes.albumDetail(album.id)) },
                 onOpenAccount = { navController.navigate(Routes.ACCOUNT) },
+                onOpenEvents = { navController.navigate(Routes.EVENTS) },
             )
         }
 
@@ -70,6 +74,30 @@ fun MainGraph(
                 onRefreshFailureSimulatedChange = authViewModel::setRefreshFailureSimulated,
                 onSignOut = authViewModel::signOut,
             )
+        }
+
+        // --- P11: Event Kampus + Lokasi Saya (tetap di dalam MainGraph yang protected) ---
+        composable(Routes.EVENTS) {
+            EventListScreen(
+                events = container.eventRepository.getEvents(),
+                onEventClick = { event -> navController.navigate(Routes.location(event.id)) },
+                onBack = { navController.popBackStack() },
+            )
+        }
+
+        composable(
+            route = Routes.LOCATION,
+            arguments = listOf(navArgument(Routes.ARG_EVENT_ID) { type = NavType.StringType }),
+        ) { backStackEntry ->
+            val eventId = backStackEntry.arguments?.getString(Routes.ARG_EVENT_ID).orEmpty()
+            val locationViewModel: LocationViewModel = viewModel(
+                factory = LocationViewModel.factory(
+                    eventId = eventId,
+                    eventRepository = container.eventRepository,
+                    locationRepository = container.locationRepository,
+                ),
+            )
+            LocationScreen(viewModel = locationViewModel, onBack = { navController.popBackStack() })
         }
     }
 }
