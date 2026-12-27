@@ -1,74 +1,73 @@
-# Galeri Kampus — Tugas Pertemuan 9: Reactive Data Pipeline
+# Galeri Kampus — Tugas Pertemuan 10: Secure Session
 
 **Mata kuliah:** Pemrograman Bergerak (Dosen: Dody)
-**Nama / NIM:** Zikrul Naufal Aqil / 0112523044 (digit terakhir 4 → tema **Album / Photo**)
-**Repository Git:** https://github.com/ajiggk/pertemuan-9-zikrul
+**Nama / NIM:** Zikrul Naufal Aqil / 0112523044 (digit 4 → **Book/Library: aksi favorit memerlukan login**)
+**Repository Git:** https://github.com/ajiggk/pertemuan-10-zikrul_mobile-programming
 
-Aplikasi menampilkan album dan foto dari REST API publik **JSONPlaceholder** (fondasi P8),
-lalu direfactor menjadi pipeline data asynchronous dan reactive.
+Kelanjutan project P9 (Galeri Kampus). Ditambahkan authentication gate dan arsitektur secure session.
 
-## Package & struktur
+## Provider yang dipilih
+**Opsi A — FakeAuthProvider (mock session).** Tidak ada akun/password yang di-hardcode:
+username bebas, password minimal 6 karakter. Jangan memakai password akun asli.
+
+## Package & struktur (tambahan dari P9)
 Package: `id.ac.uai.galerikampus`
-
 ```
-data/
-  remote/JsonPlaceholderApi.kt        # Retrofit interface + DTO
-  remote/AlbumRemoteDataSource.kt     # satu-satunya kelas yang tahu Retrofit
-  local/AlbumLocalDataSource.kt       # cache memori (StateFlow) = single source of truth
-  AlbumRepository.kt                  # kontrak suspend + Flow, DefaultAlbumRepository
-ui/
-  albums/AlbumListViewModel.kt        # StateFlow read-only, debounce + combine
-  albums/AlbumListScreen.kt           # search tanpa tombol Submit, filter user, pull-to-refresh
-  detail/AlbumDetailViewModel.kt      # foto per album + selection (SavedStateHandle)
-  detail/AlbumDetailScreen.kt
-  common/StateViews.kt                # Loading / Error+Retry / Empty
-navigation/AppNavHost.kt
+data/auth/
+  Session.kt               # Session (toString menyamarkan token), SessionState, exception
+  AuthProvider.kt          # kontrak provider + ProtectedApi
+  FakeAuthProvider.kt      # simulasi server: sign-in, refresh (rotasi token), revoke, 401
+  AuthRepository.kt        # boundary session/auth
+  DefaultAuthRepository.kt # restore session, sign-in/out, 401 → refresh SATU kali
+  SessionStore.kt          # DataStore terenkripsi
+  KeystoreCipher.kt        # AES-256-GCM, kunci di Android Keystore
+data/favorite/FavoriteRepository.kt   # aksi favorit = protected action
+ui/auth/AuthViewModel.kt  # AuthState: Loading, SignedOut, SignedIn, Error (StateFlow read-only)
+ui/auth/AuthScreen.kt
+ui/account/AccountScreen.kt          # info akun, panel simulasi 401, logout
+navigation/AppRoot.kt     # AUTH GATE: SignedOut/Error → AuthGraph, SignedIn → MainGraph
+navigation/AuthGraph.kt
+navigation/MainGraph.kt   # album, detail (deep link), akun
 ```
 
-Arsitektur: **Compose UI → ViewModel → Repository → Remote/Local Data Source**.
-Event naik ke ViewModel, state turun ke UI. Tidak ada Retrofit yang dipanggil dari Composable.
-
-## Fitur teknis yang dinilai
-| Ketentuan | Implementasi |
-|---|---|
-| suspend (one-shot) | `AlbumRepository.refreshAlbums()`, `refreshPhotos()` |
-| Flow (stream) | `AlbumRepository.observeAlbums()`, `observePhotos()` |
-| viewModelScope + StateFlow read-only | `AlbumListViewModel.uiState`, `query`; `AlbumDetailViewModel.uiState` |
-| ≥ 3 operator Flow (wajib combine/debounce) | `map`, `debounce`, `distinctUntilChanged`, `combine`, `stateIn` |
-| Search reaktif tanpa Submit | ketik di kolom cari → debounce 400 ms → daftar terfilter |
-| Filter kedua | chip "User n" digabung dengan query memakai `combine` |
-| collectAsStateWithLifecycle | `AlbumListRoute`, `AlbumDetailRoute` |
-| Loading/Refreshing, Success, Empty, Error, Retry | `AlbumListContent`, `PhotosContent`, pull-to-refresh, tombol Coba Lagi |
-| Cancellation tidak ditelan | `catch (e: CancellationException) { throw e }` sebelum `catch (e: Exception)` |
-| Selection (tema Album/Photo) | tap foto untuk memilih; pilihan bertahan saat rotasi |
+## Alur & trust boundary (ringkas)
+- **Token hanya ada di data layer** (`DefaultAuthRepository` + `SessionStore`). UI hanya menerima
+  `AuthState` dan nama pengguna. Token tidak ditampilkan di UI dan tidak di-log.
+- Session disimpan **terenkripsi** (AES-GCM, kunci Android Keystore) agar tetap masuk setelah
+  aplikasi ditutup. `allowBackup=false`.
+- Aksi favorit memanggil `withValidSession { token -> ... }`. Bila server menjawab **401**:
+  refresh **satu kali** lalu ulangi satu kali. Bila refresh ditolak → session dihapus,
+  `SignedOut(SESSION_EXPIRED)`, kembali ke layar login. Tidak ada loop.
+- Offline saat refresh **tidak** membuat logout; pengguna mendapat pesan error dan bisa mencoba lagi.
+- Validasi token yang sebenarnya adalah tugas **backend**. FakeAuthProvider hanya mensimulasikan
+  server; aplikasi tidak menganggap token valid hanya karena bisa dibaca di perangkat.
 
 ## Dependency utama
-Kotlin 2.1, Jetpack Compose (BOM 2024.12.01) + Material 3, Navigation Compose 2.8,
-Lifecycle 2.8 (viewmodel-compose, runtime-compose), Retrofit 2.11 + Gson converter, Coil 2.7 (memuat gambar),
-Kotlin Coroutines 1.9. Uji: JUnit 4, kotlinx-coroutines-test.
+Seperti P9 + DataStore Preferences 1.1.
 
 ## Cara menjalankan
-1. Buka folder ini di Android Studio (Ladybug atau lebih baru), tunggu Gradle sync selesai.
-2. Jalankan konfigurasi **app** di emulator/device (minSdk 24) yang terhubung internet.
-3. Unit test: klik kanan `app/src/test` → *Run Tests*, atau `./gradlew testDebugUnitTest`.
+1. Buka di Android Studio, Gradle sync, jalankan **app** (minSdk 24).
+2. Unit test: `./gradlew testDebugUnitTest` (lihat `DefaultAuthRepositoryTest`).
 
 ## Skenario uji wajib
-| # | Skenario | Langkah | Hasil yang diharapkan |
+| # | Skenario | Langkah | Hasil |
 |---|---|---|---|
-| 1 | Normal | Buka aplikasi | Loading lalu 100 album tampil |
-| 2 | Rapid search | Ketik cepat ≥ 5 karakter, mis. `omnis` | Daftar baru berubah ±400 ms setelah berhenti mengetik |
-| 3 | Offline | Matikan internet (mode pesawat) lalu tekan ikon refresh / tarik ke bawah | Tidak crash; data lama tetap tampil + snackbar "Tidak ada koneksi internet". Bila belum pernah ada data: layar error + tombol Coba Lagi |
-| 4 | Rotation | Ketik query / pilih filter / pilih foto lalu putar layar | Query, filter, pilihan foto dan daftar tetap sama, tidak memuat ulang dari nol |
-| 5 | Empty | Cari `zzzz` | Pesan "Tidak ada album dengan judul …" |
-| 6 | Retry | Nyalakan internet lagi lalu tekan Coba Lagi / refresh | Data berhasil dimuat |
+| 1 | Cold launch tanpa session | Install baru / Clear storage lalu buka | Layar login |
+| 2 | Sign-in sukses | Username bebas, password ≥ 6 karakter | Masuk ke galeri (MainGraph) |
+| 3 | Sign-in cancel/error | (a) password < 6 karakter, (b) tekan **Batal** saat memproses | Tetap di login + pesan, tidak crash |
+| 4 | Protected route saat SignedOut | Tekan **"Uji: buka Detail Album #1 tanpa login"** atau `adb shell am start -a android.intent.action.VIEW -d "galerikampus://album/1"` | Ditolak + banner; setelah login diarahkan ke detail album |
+| 5 | Expired session / 401 | Akun & Sesi → *Simulasikan access token kedaluwarsa* → kembali → tap ♥ | Refresh sekali, favorit tersimpan. Nyalakan *Refresh token gagal* lalu ulangi → kembali ke login "Sesi Anda berakhir" |
+| 6 | Logout | Akun & Sesi → Keluar | Kembali ke login; favorit dibersihkan; token dicabut |
+| 7 | Rotation setelah login | Putar layar di galeri/akun | Tetap SignedIn, layar tidak berubah |
+| 8 | Offline/error | Mode pesawat lalu coba login atau tap ♥ | Pesan "Tidak ada koneksi internet" + bisa Coba Lagi |
 
-Unit test (`AlbumListViewModelTest`) juga mencakup: normal, rapid search (debounce),
-empty, combine filter + query, offline → retry, dan offline dengan cache.
+Access token sengaja berumur 2 menit, sehingga expiry alami juga bisa diuji dengan menunggu
+2 menit lalu tap ♥ (terjadi refresh otomatis).
 
 ## Deklarasi penggunaan AI
 - **Menggunakan AI:** Claude (Anthropic).
-- **Dibantu AI:** refactor kode dari P8 (repository suspend + Flow, cache lokal, ViewModel StateFlow,
-  search dengan debounce + combine, filter user, selection foto), unit test, README, serta pendampingan
+- **Dibantu AI:** arsitektur dan kode auth (AuthState, AuthRepository, FakeAuthProvider, penyimpanan
+  session terenkripsi, auth gate, penanganan 401/expired, logout), unit test, README, serta pendampingan
   Android Studio dan Git.
 - **Saya sendiri:** memahami setiap perubahan sebelum di-commit, membuat commit Git dan push ke GitHub,
   serta menjalankan skenario uji di emulator.

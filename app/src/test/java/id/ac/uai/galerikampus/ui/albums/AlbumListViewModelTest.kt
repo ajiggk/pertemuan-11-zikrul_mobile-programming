@@ -23,10 +23,11 @@ class AlbumListViewModelTest {
     val mainDispatcherRule = MainDispatcherRule()
 
     private val repository = FakeAlbumRepository()
+    private val favoriteRepository = FakeFavoriteRepository()
 
     /** uiState memakai WhileSubscribed, jadi perlu kolektor selama test. */
     private fun TestScope.createViewModel(): AlbumListViewModel {
-        val viewModel = AlbumListViewModel(repository)
+        val viewModel = AlbumListViewModel(repository, favoriteRepository)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
         return viewModel
     }
@@ -118,5 +119,13 @@ class AlbumListViewModelTest {
         viewModel.onRefreshErrorShown()
         runCurrent()
         assertNull(viewModel.uiState.value.refreshError)
+    }
+}
+
+class FakeFavoriteRepository : id.ac.uai.galerikampus.data.favorite.FavoriteRepository {
+    private val state = kotlinx.coroutines.flow.MutableStateFlow<Set<Int>>(emptySet())
+    override val favorites: kotlinx.coroutines.flow.StateFlow<Set<Int>> = state
+    override suspend fun toggleFavorite(albumId: Int) {
+        state.value = if (albumId in state.value) state.value - albumId else state.value + albumId
     }
 }
